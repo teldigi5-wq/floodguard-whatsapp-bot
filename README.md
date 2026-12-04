@@ -65,6 +65,29 @@ The bot **reads** telemetry; physical gate decisions stay within the embedded pr
 
 **Ownership and evidence:** This repository records the maintained Node.js/WhatsApp service, technical decisions and security-focused PRs under [teldigi5-wq](https://github.com/teldigi5-wq). The broader FloodGuard hardware system is a student project; credit collaborators for their own contributions. The commit history does not establish that every line was independently authored without tools or assistance.
 
+## Engineering challenges and how we solved them
+
+| # | Challenge | How we solved it |
+| --- | --- | --- |
+| 1 | **Firebase SSE streams went silent or ended unexpectedly.** Children stopped updating after the first snapshot, and a reconnect could resume from partial data. | Silent children are detected after the first snapshot. An unexpected EOF counts as a reconnect error, and the initial snapshot wait is bounded. Every reconnect waits for a **complete, fresh baseline**, and reconnect timers are cancelled on an explicit stop. |
+| 2 | **False "all clear" messages.** A bare SAFE label or an out-of-order reading could downgrade a confirmed danger. | A risk downgrade is blocked unless **newer field evidence** exists. Out-of-order reversals and far-future timestamps are rejected. |
+| 3 | **Duplicate or superseded alerts.** Repeated snapshots and in-flight sends could deliver stale hazards. | Alert transitions are deduplicated. The outbox lock cannot be released mid-flight, and a superseded hazard is never dispatched. |
+| 4 | **WhatsApp sends that hang or end ambiguously.** | Active send awaits are bounded. An ambiguous delivery is **quarantined** instead of retried blindly, and a read-only operator audit shows the quarantine. |
+| 5 | **Corrupted or partially written local state** (subscribers, outbox) | Writes go through private, unique staging files with atomic persistence. Corrupted state **fails closed**, and subscriber recipients are bounded and validated. |
+| 6 | **Internal details leaking into chats and logs** | Private Firebase errors are redacted at transport boundaries, along with runtime and account diagnostics. Partial send failures are recorded with redacted detail. |
+| 7 | **Brute-forcing the local admin and QR page** | Failed localhost admin authentication is throttled. |
+| 8 | **Demonstrating safely without live hardware or WhatsApp** | An offline Command Center with synthetic telemetry, a virtual outbox and a scheduler. Timed-out synthetic consumers are quarantined. |
+
+## Branches and development workflow
+
+| Prefix | Purpose |
+| --- | --- |
+| `main` | Protected. Every change lands through a PR with green CI on Node.js 22 and 24. |
+| `test/*` | Virtual flood scenarios, SSE and outbox stress tests (the largest group of branches) |
+| `security/*`, `safety/*` | Redaction, throttling and fail-closed safety behaviour |
+| `fix/*`, `integration/*` | Bug fixes and consolidated alert and delivery-recovery integration |
+| `dependabot/*`, `deps/*` | Automated dependency updates |
+
 ## Offline Command Center (synthetic demo only)
 
 The isolated [Command Center](docs/OFFLINE_COMMAND_CENTER.md) shows five **fictional, deterministic** flood scenarios, local diagnostics and a non-delivering chat command preview. It runs as a separate localhost-only process; it **does not import the live bot**, open WhatsApp/Baileys sessions, call Firebase, or operate physical devices.
@@ -171,6 +194,13 @@ Production use requires private credentials, Firebase child-read rules that matc
 
 ## Roadmap and responsible operation
 
+**Done**
+- [x] Command set, threshold states, stale-telemetry detection and gate reporting
+- [x] Hardened SSE ingestion, alert deduplication and evidence-based recovery
+- [x] Delivery quarantine, operator audit and atomic local storage
+- [x] Offline synthetic Command Center for demonstrations
+
+**Next**
 - [ ] Record a real-device demonstration using safe, supervised conditions.
 - [ ] Test authorized WhatsApp account pairing/reconnect and actual message delivery.
 - [ ] Document recovery from Firebase outages and clock skew.
