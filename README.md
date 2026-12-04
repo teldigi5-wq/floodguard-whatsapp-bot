@@ -208,3 +208,7 @@ Production use requires private credentials, Firebase child-read rules that matc
 - [ ] Record team attributions, real screenshots and a hardware wiring diagram.
 
 FloodGuard is a **prototype and engineering learning project**, not a replacement for official flood forecasts, warnings or life-safety equipment. For security issues, use [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Poojana Kaveesh Sellahewa. Third-party libraries keep their own licenses.
